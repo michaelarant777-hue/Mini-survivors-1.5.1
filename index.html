@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Mini Survivors</title>
+<link rel="manifest" href="manifest.json">
+<style>
+html,body{margin:0;overflow:hidden;background:#111;color:#fff;font-family:sans-serif}
+canvas{display:block}
+#menu,#levelUp{position:fixed;inset:0;background:#111;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:10}
+button{font-size:18px;padding:10px;margin:6px}
+#ui{position:fixed;top:10px;left:10px;z-index:5}
+#joystick{position:fixed;bottom:30px;left:30px;width:120px;height:120px;border-radius:50%;background:#333;touch-action:none}
+#stick{position:absolute;left:40px;top:40px;width:40px;height:40px;border-radius:50%;background:#aaa}
+</style>
+</head>
+<body>
+
+<div id="menu">
+<h1>Mini Survivors</h1>
+<p>Choose starting weapon</p>
+<button onclick="start(0)">🗡 Sword</button>
+<button onclick="start(1)">🏹 Bow</button>
+</div>
+
+<div id="levelUp" style="display:none">
+<h2>Level Up</h2>
+<div id="choices"></div>
+</div>
+
+<div id="ui">
+HP:<span id="hp">100</span><br>
+LVL:<span id="lvl">1</span>
+</div>
+
+<div id="joystick"><div id="stick"></div></div>
+<canvas id="c"></canvas>
+
+<script>
+const c=document.getElementById("c"),ctx=c.getContext("2d");
+c.width=innerWidth;c.height=innerHeight;
+
+let joy={dx:0,dy:0,active:false};
+const joyBase=document.getElementById("joystick");
+const stick=document.getElementById("stick");
+
+joyBase.addEventListener("touchstart",e=>{joy.active=true});
+joyBase.addEventListener("touchmove",e=>{
+ e.preventDefault();
+ const r=joyBase.getBoundingClientRect();
+ const t=e.touches[0];
+ let x=t.clientX-(r.left+60);
+ let y=t.clientY-(r.top+60);
+ const d=Math.hypot(x,y);
+ if(d>40){x*=40/d;y*=40/d}
+ stick.style.left=(x+40)+"px";
+ stick.style.top=(y+40)+"px";
+ joy.dx=x/40; joy.dy=y/40;
+});
+joyBase.addEventListener("touchend",e=>{
+ joy.dx=joy.dy=0; joy.active=false;
+ stick.style.left="40px"; stick.style.top="40px";
+});
+
+const weapons=["Sword","Bow","Dagger","Axe","Hammer","Fireball","Ice","Lightning","Boomerang","Spear","Whip","Crossbow","Orb","BladeRing","Laser"];
+
+let cam={x:0,y:0},player,enemies=[],bullets=[];
+let lastEnemy=0,level=1,paused=false,weaponIndex=0;
+
+function start(i){
+ weaponIndex=i;
+ document.getElementById("menu").style.display="none";
+ player={x:0,y:0,hp:100,speed:2,damage:20,rate:600};
+ setInterval(()=>!paused&&attack(),player.rate);
+ requestAnimationFrame(loop);
+}
+
+function attack(){
+ if(weapons[weaponIndex]==="Sword"){
+  enemies.forEach(e=>{
+   if(Math.hypot(e.x-player.x,e.y-player.y)<60)e.hp-=player.damage;
+  });
+ } else {
+  const e=enemies[0];
+  if(!e)return;
+  const a=Math.atan2(e.y-player.y,e.x-player.x);
+  bullets.push({x:player.x,y:player.y,vx:Math.cos(a)*6,vy:Math.sin(a)*6});
+ }
+}
+
+function spawnEnemy(){
+ const a=Math.random()*6.28;
+ enemies.push({x:cam.x+Math.cos(a)*600,y:cam.y+Math.sin(a)*600,hp:40+level*5,speed:1+level*0.05});
+}
+
+function loop(t){
+ if(t-lastEnemy>700){spawnEnemy();lastEnemy=t}
+ player.x+=joy.dx*player.speed;
+ player.y+=joy.dy*player.speed;
+
+ cam.x=player.x;cam.y=player.y;
+ ctx.clearRect(0,0,c.width,c.height);
+ ctx.save();
+ ctx.translate(c.width/2-cam.x,c.height/2-cam.y);
+
+ ctx.fillStyle="cyan";
+ ctx.beginPath();ctx.arc(player.x,player.y,12,0,6.28);ctx.fill();
+
+ enemies=enemies.filter(e=>e.hp>0);
+ enemies.forEach(e=>{
+  const a=Math.atan2(player.y-e.y,player.x-e.x);
+  e.x+=Math.cos(a)*e.speed;
+  e.y+=Math.sin(a)*e.speed;
+  ctx.fillStyle="red";
+  ctx.beginPath();ctx.arc(e.x,e.y,10,0,6.28);ctx.fill();
+ });
+
+ bullets.forEach(b=>{
+  b.x+=b.vx;b.y+=b.vy;
+  ctx.fillStyle="yellow";
+  ctx.fillRect(b.x-2,b.y-2,4,4);
+ });
+
+ ctx.restore();
+ document.getElementById("hp").textContent=player.hp|0;
+ document.getElementById("lvl").textContent=level;
+ requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
